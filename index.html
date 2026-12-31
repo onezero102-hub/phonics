@@ -117,6 +117,8 @@ h1, h2, p { margin: 0; }
 #parent .row .on { background: #434870; color: #fff; }
 .enders { grid-column: 3; justify-self: end; display: flex; gap: 10px; pointer-events: auto; } .help.fin { background: #434870; color: #fff; } .help.again { padding: 0 16px; display: grid; place-items: center; } .again svg { width: 30px; height: 30px; fill: none; stroke: #434870; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .line .w { cursor: pointer; }
 @media (max-width: 700px) { .enders { grid-column: 2; } }
+.frame { position: relative; } .cover0 { position: absolute; inset: 0; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+.tap0 { position: absolute; inset: 0; pointer-events: none; display: grid; place-items: center; } .tap0 svg { width: 24%; animation: tap0 1.1s ease-in-out infinite alternate; } .tap0 circle { fill: #434870; } .tap0 path { fill: #fff; stroke: #fff; stroke-width: 6; stroke-linejoin: round; } @keyframes tap0 { to { transform: scale(1.12); } }
 
 </style>
 </head>
@@ -1536,6 +1538,7 @@ const TVPIC = `<rect x="-46" y="-30" width="92" height="64" rx="18" fill="${C.C}
 /* ---- 첫 화면: 실제 책 표지 ---- */
 const herePos = () => lesson[st.pos] || LESSONS[LESSONS.length - 1];
 function goHome() {
+  warmApi();
   if (locked()) return; show('home'); const at = herePos().b;
   $('home').replaceChildren(...[1, 2, 3, 4, 5].map(b => { const x = btn('cover' + (b === at ? ' here' : ''), `<img src="covers/book${b}.jpg" alt="슈퍼 매직 파닉스 ${b}권 ${NAMES[b]}">${b === at ? svgOf(friend('', 1, 'up').innerHTML) : ''}`, () => { tone(523); openMap(b); }); x.style.setProperty('--c', COVER[b]); return x; }));
 }
@@ -1630,19 +1633,29 @@ function tv(list, start, from) {
   vl.replaceChildren(...list.map((v, i) => { const x = btn('', `<img loading="lazy" src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt=""><span></span>`, () => go(i)); x.lastChild.textContent = v.t; return x; })); vl.scrollTop = 0;
   const lit = () => { [...vl.children].forEach((x, i) => x.classList.toggle('on', i === k)); const e = vl.children[k]; if (e) vl.scrollTop = e.offsetTop - vl.offsetTop - vl.clientHeight / 3; };
   const rested = () => card('눈 쉬는 시간이에요', btn('big', '놀러 가기', leave));
-  const go = (i) => { if (mine !== run) return; if (from === 'map' && (locked() || tired())) return tired() && rested(); k = i; played = false; lit(); video({ id: list[k].id, more: () => null, onplay() { if (!played) { played = true; if (from === 'map') { vids().run++; save(); } } }, end() { if (mine !== run) return; if (from === 'map' && tired()) return rested(); k + 1 < list.length ? go(k + 1) : leave(); } }); };
+  const go = (i) => { if (mine !== run) return; if (from === 'map' && (locked() || tired())) return tired() && rested(); k = i; played = false; lit(); if (yt && $('frame').querySelector('iframe') && $('frame').swap && $('frame').swap(list[k].id)) return;
+    video({ id: list[k].id, more: () => { if (mine !== run || from === 'map' && (locked() || tired()) || k + 1 >= list.length) return null; k++; played = false; lit(); return list[k].id; }, onplay() { if (!played) { played = true; if (from === 'map') { vids().run++; save(); } } }, end() { if (mine !== run) return; if (from === 'map' && tired()) return rested(); leave(); } }); };
   if (start < 0) card('보고 싶은 영상을 골라요'); else go(k);
 }
 
 /* ---- 영상: 고른 영상 하나만. 멈추거나 끝나면 플레이어를 치워 추천 영상이 나오지 않는다 ---- */
 let yt = null, guard, apiP; function stopVideo() { clearInterval(guard); if (yt) { try { yt.destroy(); } catch {} yt = null; } const f = $('frame'); if (f && f.querySelector('iframe')) f.replaceChildren(); }
+const warmApi = () => { if (navigator.onLine !== false) api().catch(() => {}); };
 const api = () => apiP = apiP || new Promise((ok, no) => { if (window.YT && YT.Player) return ok(); window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { apiP = null; s.remove(); no(); }; document.head.append(s); });
 const card = (text, ...bs) => { stopVideo(); const q = el('div'); q.textContent = text; $('frame').replaceChildren(q, ...bs.filter(Boolean)); };
 function video(o, from = 0) {
   const me = run, box = $('frame'), tok = box.tok = {}; card('노래를 가져오는 중이에요'); const live = () => me === run && box.tok === tok;
   api().then(() => { if (!live()) return; const f = document.createElement('iframe'); let id = o.id; f.title = '슈퍼 매직 파닉스 영상'; f.allow = 'autoplay; encrypted-media'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
     f.src = `https://www.youtube-nocookie.com/embed/${id}?enablejsapi=1&origin=${encodeURIComponent(location.origin)}&autoplay=1&playsinline=1&controls=0&disablekb=1&fs=0&rel=0&iv_load_policy=3&start=${Math.floor(from)}`; stopVideo(); box.replaceChildren(f);
-    const pl = yt = new YT.Player(f, { events: { onStateChange(ev) { if (yt !== pl || !live()) return; if (ev.data === 1 && o.onplay) o.onplay(); const end = () => { const n = o.more(); if (n) { id = n; pl.loadVideoById(n); } else { stopVideo(); o.end(); } }; if (ev.data === 0) return end(); if (ev.data === 2) { const t = pl.getCurrentTime(), D = pl.getDuration(); if (D && t > D - 1.5) return end(); setTimeout(() => { if (yt === pl && pl.getPlayerState() === 2) card('잠깐 멈췄어요', btn('big', '이어 보기', () => video({ ...o, id }, t))); }, 250); } }, onError() { if (yt === pl) { card('이 영상은 지금 볼 수 없어요'); if (o.fail) o.fail(); } } } });
+    // 멈춰도 플레이어를 없애지 않는다: 태블릿은 새로 만든 플레이어가 저절로 재생되는 것을 막는다. 덮개로 추천 영상만 가리고, 그래도 안 되면 영상을 직접 누르게 한다
+    let begun = false, bufT = 0; const st0 = () => { try { return pl.getPlayerState(); } catch { return -1; } }, bare = () => { box.querySelectorAll('.cover0,.tap0').forEach(x => x.remove()); }, hint = () => { bare(); note('영상을 한 번 눌러 주세요', 5000); box.append(el('div', 'tap0', '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><path d="M39 28l34 22-34 22z"/></svg>')); }; // tap0 은 보이기만 한다: 손가락은 그대로 영상에 닿는다
+    const cover = (text, label, act) => { bare(); const q = el('div', 'cover0'), t = el('div'); t.textContent = text; q.append(t, btn('big', label, act)); box.append(q); };
+    const again0 = () => { try { pl.playVideo(); } catch {} setTimeout(() => { if (!live() || yt !== pl) return; if (![1, 3].includes(st0())) hint(); }, 1500); };
+    box.swap = (n) => { if (!live() || !yt) return false; id = n; begun = false; from = 0; bare(); try { yt.loadVideoById(n); } catch { return false; } setTimeout(() => { if (live() && id === n && !begun && st0() !== 3) hint(); }, 3500); return true; }; // 같은 플레이어로 다음 영상: 한 번 누른 뒤에는 계속 이어진다
+    const pl = yt = new YT.Player(f, { events: { onReady() { if (yt !== pl || !live()) return; try { pl.playVideo(); } catch {} setTimeout(() => { if (live() && yt === pl && !begun && st0() !== 3) hint(); }, 3500); }, onStateChange(ev) { if (yt !== pl || !live()) return; clearTimeout(bufT); if (ev.data === 1) { bare(); begun = true; $('note').hidden = true; if (o.onplay) o.onplay(); }
+      const end = () => { const n = o.more(); if (n) { id = n; begun = false; from = 0; pl.loadVideoById(n); } else { stopVideo(); o.end(); } }; if (ev.data === 0) return end();
+      if (ev.data === 3) bufT = setTimeout(() => { if (live() && yt === pl && st0() === 3) cover('영상이 느려요', '다시 틀기', () => video({ ...o, id }, pl.getCurrentTime() || from)); }, 15000);
+      if (ev.data === 2) { const t = pl.getCurrentTime() || 0, D = pl.getDuration(); if (begun && D && t > D - 1.5) return end(); if (!begun || t < from + 1.5) return setTimeout(() => { if (live() && yt === pl && st0() === 2) hint(); }, 300); setTimeout(() => { if (live() && yt === pl && st0() === 2) cover('잠깐 멈췄어요', '이어 보기', again0); }, 250); } }, onError() { if (yt === pl) { card('이 영상은 지금 볼 수 없어요'); if (o.fail) o.fail(); } } } });
     guard = setInterval(() => { try { const v = pl.getVideoData().video_id; if (v && v !== id) pl.loadVideoById(id); } catch {} }, 700);
   }).catch(() => { if (!live()) return; if (o.fail) { card('노래는 다음에 들어요'); return o.fail(); } card('인터넷을 확인해 주세요', btn('big', '다시', () => video(o, from))); });
 }
