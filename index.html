@@ -1457,7 +1457,7 @@ function merge(s, done) {
     if (inn.size < n) return later(two ? 1300 : 700, () => { busy = false; });
     over = true; its.forEach(q => { q.off = 1; }); title('읽어 볼까요?'); if (!two) later(350, () => speak(its.flatMap(q => q.t === null ? [] : bits(q.t))));
     const dots = [0, 1, 2].map(i => still(G(G(S('circle', { r: 50, fill: '#fff' }))), W / 2 + (i - 1) * 44, a.bot - 24, 24)); dots.forEach((d, i) => later(1300 + i * 1000, () => { d.firstChild.firstChild.setAttribute('fill', C.Y); again(d.firstChild, 'pop'); }));
-    later(4300, () => { dots.forEach(d => d.remove()); title(''); speak(s.w); its.forEach(q => { const k = ART[s.w] && !one ? Math.min(.8, a.h * .42 / z) : 1; q.hy = k < 1 ? a.top + a.h * .24 : cy; move(q, W / 2 + (q.hx - W / 2) * k, q.hy, q.s * k); buzz(q); }); if (ART[s.w] && !one) { const g = still(art(s.w), W / 2, a.top + a.h * .72, Math.min(a.h * .46, W * .5, 270)); g.firstChild.classList.add('pop'); } later(2300, done); });
+    later(4300, () => { dots.forEach(d => d.remove()); title(''); speak(s.w); its.forEach(q => { const k = ART[s.w] && !one ? Math.min(.8, a.h * .42 / z) : 1; q.hy = k < 1 ? a.top + a.h * .24 : cy; move(q, W / 2 + (q.hx - W / 2) * k, q.hy, q.s * k); buzz(q); }); if (ART[s.w] && !one) { const g = still(artKo(s.w, 66, 20), W / 2, a.top + a.h * .68, Math.min(a.h * .42, W * .5, 250)); g.firstChild.classList.add('pop'); } later(2300, done); });
   }
   probe.q = null; probe.go = () => { const o1 = open()[0]; if (o1 && !busy) join(o1); }; const nudge = () => later(RULE.idle, () => { const q = open()[0]; if (q && !over) { q.g.firstChild.classList.add('hint'); nudge(); } }); nudge(); later(250, () => speak(its[core].t === null ? s.w : bits(its[core].t)));
 }
