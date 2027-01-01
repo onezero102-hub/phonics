@@ -120,6 +120,8 @@ h1, h2, p { margin: 0; }
 .frame { position: relative; } .cover0 { position: absolute; inset: 0; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
 .tap0 { position: absolute; inset: 0; pointer-events: none; display: grid; place-items: center; } .tap0 svg { width: 24%; animation: tap0 1.1s ease-in-out infinite alternate; } .tap0 circle { fill: #434870; } .tap0 path { fill: #fff; stroke: #fff; stroke-width: 6; stroke-linejoin: round; } @keyframes tap0 { to { transform: scale(1.12); } }
 .shield { position: absolute; inset: 0; } #close, #skip { -webkit-touch-callout: none; touch-action: none; } .hold { background-image: linear-gradient(#F6CB57, #F6CB57) !important; background-repeat: no-repeat !important; background-size: 0 100%; animation: hold 2s linear forwards; } @keyframes hold { to { background-size: 100% 100%; } }
+.rec { position: absolute; left: 0; right: 0; bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px)); display: flex; justify-content: center; gap: 22px; pointer-events: none; } .mic { --v: 0; pointer-events: auto; width: clamp(76px, 13vmin, 112px); aspect-ratio: 1; border-radius: 50%; background: #E0574C; display: grid; place-items: center; box-shadow: 0 0 0 calc(var(--v) * 34px) rgba(224,87,76,.28); transition: box-shadow .09s; } .mic[hidden] { display: none; } .mic svg { width: 56%; fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; } .mic rect, .mic .f { fill: #fff; } .mic.me { background: #55AD7C; } .mic:disabled { opacity: .5; } .mic.on { animation: recon .7s ease-in-out infinite alternate; } .mic.call { animation: tap0 .8s ease-in-out infinite alternate; } @keyframes recon { to { background: #B93A31; } } .line.busy, .line.busy .w { pointer-events: none; }
+@media (max-height: 500px) { .rec { left: auto; right: max(20px, env(safe-area-inset-right)); bottom: 76px; gap: 12px; flex-direction: column; } .mic { width: 60px; } }
 
 </style>
 </head>
@@ -1183,6 +1185,12 @@ function easyQ(k, w, u) {
     return Q(3, { k: 'swap', u, from: '', w, tiles, at, old: '', a, o: mix([a, x.pat]) }, { core: 1, easy: 1 }); }
   const pic = k === 'read' && canPic(w), x = easyPick(w, u, y => pic ? canPic(y) && !lookAlike(y, w) : true); return Q(4, { k: pic ? 'read' : 'new', u, w, a: w, o: mix([w, x]) }, { core: 1, easy: 1, ...(pic ? {} : { neu: 1 }) });
 }
+// 문장 하나 더: 같은 소리의 다른 문장. 듣고 따라 말한다
+function twoSent(st, steps, l) {
+  const us = l.units && l.units.length ? l.units : l.u ? [l.u] : team(l).filter(x => x.u).map(x => x.u), i = steps.findIndex(s => s.q && s.q.k === 'sent' || s.a === 'tell'), x = steps[i]; if (!x) return steps;
+  const set = x.q ? x.q.set : x.set, at = x.q ? x.q.i : x.one, s2 = sentence(st, l.type === 'magic' ? ['3-0', '3-0+'] : l.u ? [l.u, l.u + '+'] : [l.id, ...us.flatMap(u => [u, u + '+'])], 1, {}, SENT[set][at].blank.toLowerCase());
+  if (!s2 || s2.q.set === set && s2.q.i === at) return steps; (x.q || x).more = 1; return [...steps, { a: 'tell', p: 5, set: s2.q.set, one: s2.q.i }];
+}
 function easier(st, steps, l) {
   const head = steps.filter(s => s.a === 'song' || s.a === 'magic'), sent = steps.find(s => s.q && s.q.k === 'sent'), end = sent ? [{ a: 'tell', p: 5, set: sent.q.set, one: sent.q.i }] : [], ws = [];
   if (l.type === 'magic') return [...head, ...steps.filter(s => s.q && s.p > 3 && s.q.k !== 'sent').map(s => ({ ...s, q: { ...s.q, easy: 1, o: mix([s.q.a, s.q.o.find(x => x !== s.q.a && x[0] === s.q.a[0]) || s.q.o.find(x => x !== s.q.a)]) } })), ...end];
@@ -1193,7 +1201,7 @@ function easier(st, steps, l) {
 function buildMission(st, pickId) { // pickId: 지도에서 직접 누른 소리
   const m = pickId && pickId !== st.pos ? { type: 'free', id: pickId } : nextMission(st), l = lesson[m.id], r = st.L[l.id] || rec0(), turn = (m.type === 'free' ? st.log.filter(x => x.id === l.id).length : r.tries) + num(st.calm && st.calm.d === today() ? st.calm.n : 0, 0), units = l.u ? [l.u] : l.type === 'magic' ? ['3:ape'] : team(l).filter(x => x.u).map(x => x.u);
   const M = { v: FORM, id: today() + '#' + clock.now().toString(36) + rnd(100, 999), d: today(), type: m.type, lid: l.id, why: '', mode: 'normal', at: 0, sec: 0, res: [], cur: null, end: '', redo: 0, sung: false, units, review: l.type === 'review' };
-  M.steps = l.type === 'magic' ? buildMagic(st, turn) : l.type === 'review' ? buildReview(st, l, turn) : buildLesson(st, l, turn, !!pickId); if (!st.hard && l.b > 1) M.steps = easier(st, M.steps, l); M.core = M.steps.filter(s => s.q && s.q.core).length; return M;
+  M.steps = l.type === 'magic' ? buildMagic(st, turn) : l.type === 'review' ? buildReview(st, l, turn) : buildLesson(st, l, turn, !!pickId); if (!st.hard && l.b > 1) M.steps = easier(st, M.steps, l); if (l.b > 1) M.steps = twoSent(st, M.steps, l); M.core = M.steps.filter(s => s.q && s.q.core).length; return M;
 }
 // 저장된 미션이 오늘 것이고 모양이 맞을 때만 이어 한다
 function okMission(M, st) { return isObj(M) && M.v === FORM && M.d === today() && typeof M.id === 'string' && M.id !== st.doneId && Array.isArray(M.steps) && M.steps.length > 0 && Number.isInteger(M.at) && M.at >= 0 && M.at <= M.steps.length && Array.isArray(M.res) && M.res.every(isObj) && Array.isArray(M.units) && M.units.length > 0 && M.units.every(u => byId[u]) && typeof M.sec === 'number' && !!lesson[M.lid] && M.steps.every(okStep) && (M.cur === null || isObj(M.cur)); }
@@ -1247,7 +1255,22 @@ const audio = () => { ac = ac || new (window.AudioContext || window.webkitAudioC
 const buffer = (id) => { const i = SOUND.map[id]; return bufs[i] = bufs[i] || audio().decodeAudioData(Uint8Array.from(atob(SOUND.data[i]), z => z.charCodeAt(0)).buffer); };
 const tone = (f, d = .13, v = .11, at = 0) => { if (!st.sound) return; try { const a = audio(), t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + .02); } catch {} };
 const SC = [262, 294, 330, 392, 440, 523, 587, 659, 784, 880], tada = () => [0, 2, 4, 5, 7].forEach((n, i) => tone(SC[n], .2, .1, i * .09)), ding = () => { tone(660); tone(880, .13, .11, .08); };
-const hush = () => { turn++; if (synth) synth.cancel(); if (src) { try { src.stop(); } catch {} src = null; } };
+let recEnd = null; // 녹음 중이면 멈추는 함수
+const hush = () => { turn++; if (recEnd) recEnd(); if (synth) synth.cancel(); if (src) { try { src.stop(); } catch {} src = null; } };
+/* 아이 목소리 녹음: 화면을 떠나면 사라진다. 저장하지도 보내지도 않는다 */
+const canRec = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder), sess = (t) => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch {} };
+function record(cb) { // 말이 끝나면(1.8초 조용하면) 저절로, 길어도 9초에 멈춘다
+  hush(); let dead = false, stream = null, mr = null, iv = 0; const parts = [], off = () => { clearInterval(iv); if (stream) stream.getTracks().forEach(t => t.stop()); sess('playback'); }, stop = () => { if (mr && mr.state !== 'inactive') mr.stop(); };
+  const kill = recEnd = () => { dead = true; if (recEnd === kill) recEnd = null; try { stop(); } catch {} off(); }; sess('play-and-record'); const a = audio();
+  navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then((s) => { stream = s; if (dead) return off(); mr = new MediaRecorder(s); mr.ondataavailable = (e) => { if (e.data && e.data.size) parts.push(e.data); };
+    mr.onstop = () => { if (recEnd === kill) recEnd = null; off(); if (dead) return; new Blob(parts, { type: mr.mimeType || 'audio/mp4' }).arrayBuffer().then(b => audio().decodeAudioData(b)).then(b => { if (!dead) cb.done(b); }, () => { if (!dead) cb.done(null); }); };
+    mr.start(); cb.start(); const an = a.createAnalyser(); an.fftSize = 1024; a.createMediaStreamSource(s).connect(an); const d = new Uint8Array(an.fftSize), t0 = Date.now(); let loud = 0;
+    iv = setInterval(() => { an.getByteTimeDomainData(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v - 128)); cb.level(m / 128); const t = Date.now(); if (m > 9) loud = t; if (loud && t - loud > 1800 || !loud && t - t0 > 7000 || t - t0 > 9000) { clearInterval(iv); stop(); } }, 90);
+  }).catch((e) => { const was = dead; kill(); if (!was) cb.fail(e); }); return { stop };
+}
+function replay(b, then) { // 작은 목소리는 키워서
+  hush(); const a = audio(), d = b.getChannelData(0); let m = .05; for (let i = 0; i < d.length; i += 8) m = Math.max(m, Math.abs(d[i])); const g = a.createGain(), n = src = a.createBufferSource(), me = turn; g.gain.value = Math.min(6, .9 / m); n.buffer = b; n.connect(g).connect(a.destination); n.onended = () => { if (me === turn && then) then(); }; n.start();
+}
 const voice = (ko) => { const vs = synth.getVoices(), names = ko ? ['Yuna', '유나', 'Google 한국의'] : ['Samantha', 'Ava', 'Google US English']; return names.map(n => vs.find(v => v.name.startsWith(n))).find(Boolean) || vs.find(v => v.lang.replace('_', '-') === (ko ? 'ko-KR' : 'en-US')); };
 const ko = (t) => ({ ko: t }), snd = (id) => ({ id }), rest = (ms) => ({ wait: ms });
 const heard = []; // 검사용: 방금 낸 소리들
@@ -1293,7 +1316,7 @@ const BG = { merge: '#FEF3EB', magic: '#F4F0FB', meet: '#FFFAEA', hear: '#EEF8FA
 // 같은 글자 친구는 어디서나 같은 색과 모양. 글자가 곧 이름표다
 const numOf = (t) => { const u = t.length === 1 ? byId['1:' + t] : UNITS.find(x => x.b > 1 && x.pat === t); return u ? u.n : [...t].reduce((s, k) => s * 7 + k.charCodeAt(0), 3) % 32; };
 const pal = (t, kind) => friend(t, numOf(t), kind), label = (id, kind) => pal(byId[id].label, kind);
-const setStage = (bg) => { run++; hush(); items = []; held = null; on = {}; stir = () => {}; W = innerWidth; H = innerHeight; $('play').style.setProperty('--c', BG[bg]); stage.replaceChildren(scenery()); document.querySelectorAll('#play .line').forEach(e => e.remove()); tools.replaceChildren(); title(''); };
+const setStage = (bg) => { run++; hush(); items = []; held = null; on = {}; stir = () => {}; W = innerWidth; H = innerHeight; $('play').style.setProperty('--c', BG[bg]); stage.replaceChildren(scenery()); document.querySelectorAll('#play .rec, #play .line').forEach(e => e.remove()); tools.replaceChildren(); title(''); };
 const still = (g, x, y, s) => { g.style.pointerEvents = 'none'; stage.append(put(g, x, y, s / 100)); return g; };
 const EAR = () => G(G(S('circle', { r: 50, fill: '#fff' }), S('path', { d: 'M-26 -10v20h13l19 16v-52l-19 16zM16 -14q12 14 0 28M27 -24q20 24 0 48', fill: 'none', stroke: INK, 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
 const textW = (t) => { if (!t) return 0; // 글자 크기 1일 때의 폭. 화면에 그려 재고, 못 재면 어림한다
@@ -1331,7 +1354,7 @@ function scene(list, cy, h, answer) {
   const parts = answer ? [...new Set(list.flatMap(t => t.split(/[<>]/)))] : list, z = Math.min(W / (parts.length + .3) * .9, h, 300), out = [], add = (w, x, y, q, g) => { const it = item(g || many(w), x, y, q, { tap() { buzz(it); speak(w.split('*')[0]); } }); out.push(it); return it; };
   parts.forEach((t, i) => { const x = W / 2 + (i - (parts.length - 1) / 2) * z * 1.14, [a, b] = t.split(/[<>]/), k = z * .84 / 100;
     if (!b) { if (t === answer) stage.append(S('circle', { cx: x, cy, r: z * .56, fill: '#fff', stroke: C.S, 'stroke-width': 4, 'stroke-dasharray': '3 11', 'stroke-linecap': 'round' })); return add(t, x, cy, z * (answer && t !== answer ? .8 : .86)); }
-    if (t.includes('>')) { const by = cy + z * .22, s = .64, it = (add(b, x, by, k * 100), add(a, x, by, k * 100 * s)), bb = it.g.firstChild.getBBox(), top = TOP[b] === undefined ? -32 : TOP[b]; it.y = it.hy = by + (top - (bb.y + bb.height) * s) * k; put(it.g, x, it.y, it.s); return; }
+    if (t.includes('>')) { const by = cy + z * .22, s = .64, it = (add(b, x, by, k * 100), add(a, x, by, k * 100 * s)), bb = it.g.firstChild.getBBox(), top = TOP[b] === undefined ? -32 : TOP[b]; it.y = it.hy = by + (top - (bb.y + bb.height) * s) * k; it.g.classList.remove('mv'); put(it.g, x, it.y, it.s); void it.g.getBoundingClientRect(); it.g.classList.add('mv'); return; }
     const [ix, iy, s, fy] = IN[b] || [0, 0, .5], by = cy + (iy < -10 ? z * .14 : 0); add(b, x, by, k * 100, b === 'pan' ? barePan() : null); add(a, x + ix * k, by + iy * k, k * 100 * s); if (fy !== undefined) add(b, x, by, k * 100, frontOf(b, fy)).tap = () => {}; }); return out;
 }
 
@@ -1398,7 +1421,7 @@ function ask(q, o) {
   }
   function win(it) {
     if (rail) { const car = cars[slot]; car.full = true; it.off = 1; if (k === 'build') picks.splice(picks.indexOf(it), 1); else picks.forEach(p => { if (p !== it) p.g.style.opacity = 0; }); move(it, car.x, car.y, .2); later(260, () => { gone(it); car.draw(true); buzz(car); }); if (cars.some(c0 => !c0.full)) { lock = true; if (!isSilent(q.tiles || [], slot)) speak(bits(car.c0.t)); ding(); return later(k === 'build' ? 650 : 900, () => { lock = false; nextSlot(); }); } }
-    over = true; clearTimeout(idleT); tools.replaceChildren(...[...tools.children].filter(x => !x.classList.contains('help'))); ding(); const cheer = !o.free && ++cheerN % 3 === 0 ? ko(k === 'swap' && q.easy ? CHEER.build : CHEER[k]) : null; const slow = k === 'build' || k === 'swap'; o.solved({ tap: used, ms: clock.now() - t0, long: (cheer ? 1300 : 0) + (slow ? 500 + cars.length * 520 : 0), then: k === 'sent' ? (go) => { line.fill(); line.ko(); picks.scene.forEach(gone); stage.querySelectorAll('circle[stroke-dasharray]').forEach(e => e.remove()); scene(text.scene, a.top + a.h * .58, a.h * (low ? .56 : .56)).forEach(e => e.g.firstChild.classList.add('pop')); title(''); later(650, () => readAloud(line, text.t, () => ender(line, text.t, go))); } : null });
+    over = true; clearTimeout(idleT); tools.replaceChildren(...[...tools.children].filter(x => !x.classList.contains('help'))); ding(); const cheer = !o.free && ++cheerN % 3 === 0 ? ko(k === 'swap' && q.easy ? CHEER.build : CHEER[k]) : null; const slow = k === 'build' || k === 'swap'; o.solved({ tap: used, ms: clock.now() - t0, long: (cheer ? 1300 : 0) + (slow ? 500 + cars.length * 520 : 0), then: k === 'sent' ? (go) => { line.fill(); line.ko(); picks.scene.forEach(gone); stage.querySelectorAll('circle[stroke-dasharray]').forEach(e => e.remove()); scene(text.scene, a.top + a.h * .56, a.h * .44).forEach(e => e.g.firstChild.classList.add('pop')); title(''); later(650, () => readAloud(line, text.t, () => ender(line, text.t, go, q.more))); } : null });
     picks.forEach(p => { if (p !== it) p.g.style.opacity = .22; });
     if (k === 'read') { tokens.gapTo(0, true); speak(q.w, cheer); buzz(it); it.g.firstChild.classList.add('dance'); }
     else if (k === 'hear') { buzz(it); it.g.firstChild.classList.add('dance'); speak(snd(q.u), cheer); }
@@ -1480,14 +1503,20 @@ function magicE(s, done) {
 
 /* ===== 이어 듣기: 세 문장을 처음부터 끝까지. 문항은 없다 ===== */
 function tell(s, done, k = s.one || 0) { // one: 그 문장 하나만 듣고 한 번 더 천천히
-  setStage('story'); const x = SENT[s.set][k], a = area(), low = H < 500, line = sentLine(x, a.top - (low ? 8 : 0), a.h * .32); if (x.blank) line.spans.forEach(e => { if (e.word.replace(/[^A-Za-z]/g, '') === x.blank) e.classList.add('mine'); }); line.ko(); const one = s.one !== undefined; if (one) title('문장을 들어요'); else if (!k) title('이야기를 들어요'); scene(x.scene, a.top + a.h * .68, a.h * .58).forEach(e => e.g.firstChild.classList.add('sway'));
-  probe.q = null; probe.go = () => {}; later(500, () => readAloud(line, x.t, () => later(600, () => { if (!one && k < 2) return tell(s, done, k + 1); ender(line, x.t, done); })));
+  setStage('story'); const one = s.one !== undefined, x = SENT[s.set][k], a = area(), low = H < 500, line = sentLine(x, a.top - (low ? 8 : 0), a.h * .32); if (x.blank) line.spans.forEach(e => { if (e.word.replace(/[^A-Za-z]/g, '') === x.blank) e.classList.add('mine'); }); line.ko(); if (one) title('문장을 들어요'); else if (!k) title('이야기를 들어요'); scene(x.scene, a.top + a.h * (one ? low ? .55 : .57 : .68), a.h * (one ? .44 : .58)).forEach(e => e.g.firstChild.classList.add('sway'));
+  probe.q = null; probe.go = () => {}; later(500, () => readAloud(line, x.t, () => later(600, () => { if (!one && k < 2) return tell(s, done, k + 1); ender(line, x.t, done, s.more); })));
 }
-// 문장 끝: 저절로 넘어가지 않는다. 단어를 마음껏 눌러 보고 '다 했어요'를 누르면 끝난다
-function ender(line, text, done) {
-  let quit = false; const finish = () => { if (quit) return; quit = true; hush(); ding(); later(500, done); }, read = () => { line.touched = false; readAloud(line, text, () => {}, .8); }, box = el('div', 'enders');
-  box.append(btn('help again', EARPIC, read), btn('help fin', '다 했어요', finish)); box.firstChild.setAttribute('aria-label', '다시 듣기'); tools.append(box); title('단어를 눌러 봐요'); probe.q = null; probe.go = finish; line.touched = false;
-  speak(ko('따라 말해 봐요.')); later(2400, () => { if (!line.touched && !quit) read(); });
+// 문장 끝: 저절로 넘어가지 않는다. 단어를 눌러 보고, 따라 말해 녹음하고, 단추를 누르면 끝난다
+const MICPIC = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="22" y="6" width="20" height="33" rx="10"/><path d="M13 30a19 19 0 0038 0M32 49v9M22 58h20"/></svg>', MEPIC = '<svg viewBox="0 0 64 64" aria-hidden="true"><path class="f" d="M20 12l32 20-32 20z"/></svg>';
+function ender(line, text, done, more) {
+  let quit = false, mine = null, rec = null; const me = run, here = () => me === run && !quit, finish = () => { if (quit) return; quit = true; hush(); ding(); later(500, done); }, read = (then) => { line.touched = false; readAloud(line, text, () => { if (here() && then) then(); }, .8); }, box = el('div', 'enders');
+  box.append(btn('help again', EARPIC, () => read()), btn('help fin', more ? '다음 문장' : '다 했어요', finish)); box.firstChild.setAttribute('aria-label', '다시 듣기'); tools.append(box); title('따라 말해 봐요'); probe.q = null; probe.go = finish; line.touched = false;
+  const bar = el('div', 'rec'), mic = btn('mic', MICPIC, () => { if (rec) return rec.stop(); mic.disabled = true; line.classList.add('busy'); const end = () => { rec = null; mic.disabled = false; mic.className = 'mic'; mic.style.removeProperty('--v'); line.classList.remove('busy'); };
+    hush(); const r0 = record({ start() { if (!here()) return; rec = r0; mic.disabled = false; mic.className = 'mic on'; title('지금 말해요!'); }, level(v) { mic.style.setProperty('--v', Math.min(1, v * 2.2).toFixed(2)); },
+      done(b) { end(); if (!here()) return; if (!b) return title('다시 해 볼까요?'); mine = b; my.hidden = false; title('내 목소리예요'); replay(b, () => { if (!here()) return; ding(); title('참 잘했어요!'); speak(ko('참 잘했어요!')); }); },
+      fail() { end(); if (!here()) return; title('따라 말해 봐요'); note('마이크를 켜 주세요. 설정에서 허용할 수 있어요', 5000); } }); }), my = btn('mic me', MEPIC, () => { if (mine && !rec) { title('내 목소리예요'); replay(mine); } });
+  mic.setAttribute('aria-label', '녹음하기'); my.setAttribute('aria-label', '내 목소리 듣기'); my.hidden = true; if (canRec()) { bar.append(mic, my); $('play').querySelectorAll('.rec').forEach(e => e.remove()); line.after(bar); }
+  speak(ko('따라 말해 봐요.')); later(2400, () => { if (line.touched || !here() || rec || mic.disabled) return; read(() => { if (!canRec() || rec || mine || mic.disabled) return; mic.classList.add('call'); speak(ko('마이크를 누르고 말해 봐요.')); }); });
 }
 
 /* ===== 오늘의 게임 (기록하지 않음) ===== */
