@@ -1149,9 +1149,10 @@ const songOf = (u, turn) => SONGS[u][turn % 2]; // 처음은 노래, 다시 하�
 const tally = (steps) => { const n = {}; steps.forEach(s => { if (s.q && s.p > 1) n[s.q.w] = (n[s.q.w] || 0) + 1; }); return n; };
 const rotate = (a, n) => a.length ? [...a.slice(n % a.length), ...a.slice(0, n % a.length)] : [];
 
+const tells = (set, turn) => { const n = SENT[set].length, i = turn * 2 % n; return n < 2 ? [{ a: 'tell', p: 5, set, one: i }] : [{ a: 'tell', p: 5, set, one: i, more: 1 }, { a: 'tell', p: 5, set, one: (i + 1) % n }]; }; // 1권도 문장 둘
 function buildLesson(st, l, turn, pure) { // pure: 지도에서 직접 누른 소리. 어제 소리를 끼우지 않고 보기도 같은 묶음에서만
   const u = l.u, steps = [{ a: 'song', p: 0, u, id: songOf(u, turn) }];
-  if (l.b === 1) { rotate(wordsOf(u), turn).slice(0, 3).forEach(w => steps.push(Q(4, firstQ(st, u, { w }), { core: 1 }))); return [...steps, { a: 'tell', p: 5, set: u }]; }
+  if (l.b === 1) { rotate(wordsOf(u), turn).slice(0, 3).forEach(w => steps.push(Q(4, firstQ(st, u, { w }), { core: 1 }))); return [...steps, ...tells(u, turn)]; }
   if (!pure) steps.push(...warmup(st, [u]));
   const bw = rotate(l.read, turn), nw = rotate(freshWords(u), turn), [A, B, C0] = bw, N = nw[0], N2 = nw[1];
   // 만들기 셋, 읽기 셋. 한 단어는 두 번까지
@@ -1168,7 +1169,7 @@ function buildMagic(st, turn) { // 3-0: 이미 읽는 짧은 단어에 e 붙이�
 }
 function buildReview(st, l, turn) { // 묶음 복습: 그 묶음의 소리끼리만 견준다
   const us = l.units && l.units.length ? l.units : team(l).filter(x => x.u).map(x => x.u), lead = us[turn % us.length], steps = [{ a: 'song', p: 0, u: lead, id: SONGS[lead][1] }];
-  if (l.b === 1) { mix(us).slice(0, 6).forEach(u => steps.push(Q(4, firstQ(st, u, { review: 1 }), { core: 1 }))); return [...steps, { a: 'tell', p: 5, set: l.id }]; }
+  if (l.b === 1) { mix(us).slice(0, 6).forEach(u => steps.push(Q(4, firstQ(st, u, { review: 1 }), { core: 1 }))); return [...steps, ...tells(l.id, turn)]; }
   const all = us.flatMap(u => bookWords(u).filter(w => w !== byId[u].pat).map(w => [w, u])); let best = null; // 세 단어가 한 글자씩 바뀌며 이어지게
   for (let t = 0; t < 200; t++) { const c = mix(all).slice(0, 3); if (new Set(c.map(x => x[1])).size < Math.min(3, us.length)) continue; const s = chainScore(c); if (!best || s > best.s) best = { c, s }; }
   steps.push(...makes(st, best.c, us)); const done = best.c.map(x => x[0]), us2 = mix(us).sort((a, b) => best.c.some(x => x[1] === a) - best.c.some(x => x[1] === b)), rd = []; for (let i = 0; rd.length < 3 && i < 8; i++) { const u = us2[i % us2.length], w = mix(bookWords(u)).find(x => !done.includes(x) && !rd.some(r => r[0] === x)); if (w) rd.push([w, u]); }
@@ -1504,7 +1505,8 @@ function magicE(s, done) {
 /* ===== 이어 듣기: 세 문장을 처음부터 끝까지. 문항은 없다 ===== */
 function tell(s, done, k = s.one || 0) { // one: 그 문장 하나만 듣고 한 번 더 천천히
   setStage('story'); const one = s.one !== undefined, x = SENT[s.set][k], a = area(), low = H < 500, line = sentLine(x, a.top - (low ? 8 : 0), a.h * .32); if (x.blank) line.spans.forEach(e => { if (e.word.replace(/[^A-Za-z]/g, '') === x.blank) e.classList.add('mine'); }); line.ko(); if (one) title('문장을 들어요'); else if (!k) title('이야기를 들어요'); scene(x.scene, a.top + a.h * (one ? low ? .55 : .57 : .68), a.h * (one ? .44 : .58)).forEach(e => e.g.firstChild.classList.add('sway'));
-  probe.q = null; probe.go = () => {}; later(500, () => readAloud(line, x.t, () => later(600, () => { if (!one && k < 2) return tell(s, done, k + 1); ender(line, x.t, done, s.more); })));
+  probe.q = null; probe.go = () => {}; later(500, () => readAloud(line, x.t, () => later(600, () => { const go = !one && k < 2; ender(line, x.t, go ? () => tell(s, done, k + 1) : done, go || s.more); // 어느 권이든 단추를 눌러야 넘어간다
+    })));
 }
 // 문장 끝: 저절로 넘어가지 않는다. 단어를 눌러 보고, 따라 말해 녹음하고, 단추를 누르면 끝난다
 const MICPIC = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="22" y="6" width="20" height="33" rx="10"/><path d="M13 30a19 19 0 0038 0M32 49v9M22 58h20"/></svg>', MEPIC = '<svg viewBox="0 0 64 64" aria-hidden="true"><path class="f" d="M20 12l32 20-32 20z"/></svg>';
